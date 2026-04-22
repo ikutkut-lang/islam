@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مغامرة فرسان الحرارة: محطات الطاقة</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --fire-glow: #f59e0b;
+            --ice-glow: #3b82f6;
+        }
+
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background: #020617;
+            background-image: 
+                radial-gradient(circle at 20% 20%, rgba(245, 158, 11, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 80% 80%, rgba(59, 130, 246, 0.15) 0%, transparent 40%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            color: white;
+        }
+
+        .particles {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1;
+            overflow: hidden;
+        }
+        .particle {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            opacity: 0.3;
+            animation: float 20s infinite linear;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(100vh) scale(0); opacity: 0; }
+            50% { opacity: 0.5; }
+            100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+        }
+
+        .hero-title {
+            font-weight: 900;
+            background: linear-gradient(135deg, #fff 0%, #fbbf24 50%, #f59e0b 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 20px rgba(245, 158, 11, 0.5));
+            animation: titleGlow 3s ease-in-out infinite alternate;
+        }
+
+        @keyframes titleGlow {
+            from { filter: drop-shadow(0 0 10px rgba(245, 158, 11, 0.3)); }
+            to { filter: drop-shadow(0 0 30px rgba(245, 158, 11, 0.7)); }
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .category-item:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: var(--fire-glow);
+            transform: translateY(-10px) scale(1.02);
+            box-shadow: 0 0 30px rgba(245, 158, 11, 0.2);
+        }
+
+        .score-card {
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+        
+        .score-card:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateY(-5px);
+        }
+
+        .score-card::after {
+            content: '';
+            position: absolute;
+            top: -50%; left: -50%;
+            width: 200%; height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(255,255,255,0.05), transparent);
+            transform: rotate(45deg);
+            animation: shine 4s infinite;
+        }
+
+        @keyframes shine {
+            0% { left: -150%; }
+            100% { left: 150%; }
+        }
+
+        .active-turn {
+            border: 4px solid #fff !important;
+            box-shadow: 0 0 35px rgba(255,255,255,0.4) !important;
+            transform: scale(1.1) translateY(-10px) !important;
+            z-index: 20;
+        }
+
+        .active-turn::before {
+            content: 'جارِ اللعب ⚡';
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #fff;
+            color: #000;
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 900;
+            white-space: nowrap;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+            box-shadow: 0 10px 20px -5px rgba(245, 158, 11, 0.5);
+            transition: all 0.3s ease;
+        }
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 30px -5px rgba(245, 158, 11, 0.7);
+        }
+
+        .feedback-content {
+            background: #0f172a;
+            color: white;
+            border: 2px solid rgba(255,255,255,0.1);
+        }
+
+        .disabled {
+            opacity: 0.2;
+            pointer-events: none;
+            filter: grayscale(1) blur(2px);
+        }
+
+        @keyframes pulse-slow {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.8; }
+        }
+
+        .sound-toggle {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            z-index: 100;
+            padding: 15px;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="particles" id="particles"></div>
+
+    <div class="sound-toggle glass-card hover:bg-white/20" onclick="toggleMute()" id="mute-btn">
+        <span id="sound-icon" class="text-2xl">🔊</span>
+    </div>
+
+    <header class="text-center mb-12 relative">
+        <div class="animate-bounce inline-block bg-white/10 border border-white/20 px-6 py-2 rounded-full text-yellow-400 text-sm font-black mb-6 tracking-widest backdrop-blur-md">
+            🔥 تحدي المحترفين ❄️
+        </div>
+        <h1 class="text-5xl md:text-7xl hero-title mb-4">مغامرة فُرسان الحرارة</h1>
+        <div class="flex justify-center items-center gap-4 text-xl opacity-80 text-blue-200">
+            <span class="h-px w-12 bg-blue-500/50"></span>
+            <p>اضغط على الفريق لاختياره يدوياً</p>
+            <span class="h-px w-12 bg-blue-500/50"></span>
+        </div>
+    </header>
+
+    <!-- Score Board -->
+    <div class="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-6 mb-10">
+        <div id="team-box-0" onclick="manuallySelectTeam(0)" class="score-card glass-card bg-orange-600/20 p-5 rounded-[2rem] text-center border-orange-500/30">
+            <h2 class="text-xs md:text-sm font-bold text-orange-400 mb-1">فريق الإشعاع</h2>
+            <div id="score0" class="text-4xl md:text-5xl font-black text-white">0</div>
+        </div>
+        <div id="team-box-1" onclick="manuallySelectTeam(1)" class="score-card glass-card bg-blue-600/20 p-5 rounded-[2rem] text-center border-blue-500/30">
+            <h2 class="text-xs md:text-sm font-bold text-blue-400 mb-1">فريق الحمل</h2>
+            <div id="score1" class="text-4xl md:text-5xl font-black text-white">0</div>
+        </div>
+        <div id="team-box-2" onclick="manuallySelectTeam(2)" class="score-card glass-card bg-red-600/20 p-5 rounded-[2rem] text-center border-red-500/30">
+            <h2 class="text-xs md:text-sm font-bold text-red-400 mb-1">فريق التوصيل</h2>
+            <div id="score2" class="text-4xl md:text-5xl font-black text-white">0</div>
+        </div>
+        <div id="team-box-3" onclick="manuallySelectTeam(3)" class="score-card glass-card bg-emerald-600/20 p-5 rounded-[2rem] text-center border-emerald-500/30">
+            <h2 class="text-xs md:text-sm font-bold text-emerald-400 mb-1">فريق العزل</h2>
+            <div id="score3" class="text-4xl md:text-5xl font-black text-white">0</div>
+        </div>
+    </div>
+
+    <!-- Main Game Container -->
+    <main id="game-container" class="max-w-5xl mx-auto glass-card p-10 rounded-[4rem] relative overflow-hidden">
+        
+        <!-- Start Screen -->
+        <div id="start-screen" class="text-center py-20">
+            <div class="mb-10 relative inline-block animate-pulse-slow">
+                <div class="absolute inset-0 bg-yellow-500 blur-3xl opacity-20"></div>
+                <span class="text-9xl relative z-10">🛡️</span>
+            </div>
+            <h3 class="text-4xl font-black mb-10 text-white leading-tight">هل أنتم مستعدون للسيطرة<br>على قوى الطبيعة؟</h3>
+            <button onclick="playSound('transition'); showCategories();" class="btn-primary text-slate-900 font-black py-6 px-20 rounded-3xl text-3xl shadow-2xl transition-all">
+                ابدأ الملحمة
+            </button>
+        </div>
+
+        <!-- Category Grid -->
+        <div id="category-screen" class="hidden animate-fade-in">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-12 gap-8">
+                <div id="nav-turn-indicator" class="px-10 py-4 rounded-3xl font-black shadow-2xl text-xl border-2 border-white/20"></div>
+                <h3 class="text-3xl font-black text-white/90">اختر محطة الطاقة:</h3>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div id="cat-0" onclick="playSound('click'); selectCategory(0);" class="category-item glass-card p-10 rounded-[3rem] text-center group">
+                    <div class="text-6xl mb-6 transform group-hover:rotate-12 transition-transform">🔥</div>
+                    <h4 class="text-2xl font-black mb-3 text-orange-400">عالم الجسيمات</h4>
+                    <div class="w-full bg-white/10 h-2 rounded-full overflow-hidden mt-4">
+                        <div id="bar-0" class="bg-orange-500 h-full transition-all" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div id="cat-1" onclick="playSound('click'); selectCategory(1);" class="category-item glass-card p-10 rounded-[3rem] text-center group">
+                    <div class="text-6xl mb-6 transform group-hover:-rotate-12 transition-transform">🌪️</div>
+                    <h4 class="text-2xl font-black mb-3 text-blue-400">طرق الانتقال</h4>
+                    <div class="w-full bg-white/10 h-2 rounded-full overflow-hidden mt-4">
+                        <div id="bar-1" class="bg-blue-500 h-full transition-all" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div id="cat-2" onclick="playSound('click'); selectCategory(2);" class="category-item glass-card p-10 rounded-[3rem] text-center group">
+                    <div class="text-6xl mb-6 transform group-hover:scale-110 transition-transform">⚙️</div>
+                    <h4 class="text-2xl font-black mb-3 text-red-400">مختبر الأجهزة</h4>
+                    <div class="w-full bg-white/10 h-2 rounded-full overflow-hidden mt-4">
+                        <div id="bar-2" class="bg-red-500 h-full transition-all" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div id="cat-3" onclick="playSound('click'); selectCategory(3);" class="category-item glass-card p-10 rounded-[3rem] text-center group">
+                    <div class="text-6xl mb-6 transform group-hover:translate-y-2 transition-transform">❄️</div>
+                    <h4 class="text-2xl font-black mb-3 text-emerald-400">درع العزل</h4>
+                    <div class="w-full bg-white/10 h-2 rounded-full overflow-hidden mt-4">
+                        <div id="bar-3" class="bg-emerald-500 h-full transition-all" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Question View -->
+        <div id="question-screen" class="hidden">
+            <div class="flex justify-between items-center mb-12">
+                <span id="turn-indicator" class="px-10 py-4 rounded-3xl font-black shadow-2xl text-xl border-2 border-white/20"></span>
+            </div>
+            <div class="bg-white/5 p-10 rounded-[3rem] border border-white/10 mb-10 shadow-inner">
+                <h2 id="question-text" class="text-3xl md:text-5xl font-black text-center leading-relaxed text-yellow-50"></h2>
+            </div>
+            <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+        </div>
+
+        <!-- Leaderboard -->
+        <div id="final-screen" class="hidden text-center py-20">
+            <div class="mb-10 text-8xl">👑</div>
+            <h2 class="text-7xl font-black mb-12 hero-title">عصر الأبطال</h2>
+            <div id="winner-list" class="space-y-6 mb-16 max-w-2xl mx-auto px-6"></div>
+            <button onclick="location.reload()" class="btn-primary text-slate-900 font-black py-5 px-14 rounded-3xl text-2xl transition-all">
+                خوض ملحمة جديدة
+            </button>
+        </div>
+    </main>
+
+    <!-- Feedback Modal -->
+    <div id="feedback-modal" class="feedback-modal">
+        <div id="feedback-card" class="feedback-content rounded-[3rem] shadow-[0_0_100px_rgba(0,0,0,0.9)]">
+            <div id="feedback-status-icon" class="text-8xl mb-8"></div>
+            <h2 id="feedback-title" class="text-4xl font-black mb-8 italic"></h2>
+            
+            <div class="bg-white/5 p-10 rounded-[2.5rem] mb-10 text-right border-r-[15px] border-yellow-500 backdrop-blur-md">
+                <p class="text-yellow-400 font-black text-sm mb-4 uppercase tracking-[0.2em]">📜 حكمة المحطة</p>
+                <p id="feedback-msg" class="text-white leading-relaxed text-2xl font-bold"></p>
+            </div>
+
+            <button onclick="playSound('transition'); closeFeedback();" class="btn-primary text-slate-900 font-black py-5 px-14 rounded-3xl text-2xl shadow-xl w-full">
+                واصل المسير
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Particles Effect
+        const particlesContainer = document.getElementById('particles');
+        const particleCount = 40;
+        for (let i = 0; i < particleCount; i++) {
+            const p = document.createElement('div');
+            p.className = 'particle';
+            p.style.width = Math.random() * 6 + 'px';
+            p.style.height = p.style.width;
+            p.style.left = Math.random() * 100 + 'vw';
+            p.style.animationDelay = Math.random() * 20 + 's';
+            p.style.animationDuration = (Math.random() * 10 + 10) + 's';
+            particlesContainer.appendChild(p);
+        }
+
+        let audioMuted = false;
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type) {
+            if (audioMuted) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+            if (type === 'yay') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523, now); osc.frequency.exponentialRampToValueAtTime(1046, now+0.3);
+                gain.gain.setValueAtTime(0.3, now); gain.gain.exponentialRampToValueAtTime(0.01, now+0.4);
+                osc.start(); osc.stop(now+0.4);
+            } else if (type === 'wooo') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(300, now); osc.frequency.exponentialRampToValueAtTime(80, now+0.6);
+                gain.gain.setValueAtTime(0.4, now); gain.gain.exponentialRampToValueAtTime(0.01, now+0.65);
+                osc.start(); osc.stop(now+0.65);
+            } else if (type === 'transition' || type === 'click' || type === 'select') {
+                osc.frequency.setValueAtTime(600, now); gain.gain.setValueAtTime(0.1, now);
+                osc.start(); osc.stop(now+0.1);
+            }
+        }
+
+        function toggleMute() {
+            audioMuted = !audioMuted;
+            document.getElementById('sound-icon').innerText = audioMuted ? "🔇" : "🔊";
+        }
+
+        const questionGroups = [
+            // محطة 1: الجسيمات
+            [
+                { q: "ما هو المفهوم العلمي الذي يعبر عن (متوسط) طاقة حركة الجسيمات؟", options: ["الطاقة الحرارية", "درجة الحرارة", "العزل الحراري", "الكثافة"], correct: 1, info: "درجة الحرارة هي مقياس لمتوسط طاقة الحركة، بينما الطاقة الحرارية هي المجموع الكلي لكل الطاقات." },
+                { q: "عند تسخين المادة، ماذا يطرأ على حركة جسيماتها؟", options: ["تتحرك ببطء", "تزداد سرعتها وتتباعد", "تتوقف عن الحركة", "تتحول لمواد صلبة"], correct: 1, info: "التسخين يعطي الجسيمات طاقة، مما يجعلها تتصادم وتتحرك بسرعة أكبر وتأخذ مساحة أوسع." },
+                { q: "أيهما يملك طاقة حرارية أكبر: إبريق شاي ساخن أم فنجان شاي بنفس الحرارة؟", options: ["الفنجان", "الإبريق", "متساويان تماماً", "لا طاقة لهما"], correct: 1, info: "الطاقة الحرارية تعتمد على عدد الجسيمات؛ وبما أن الإبريق يحتوي كمية ماء أكبر، فطاقته الكلية أكبر." },
+                { q: "ما هي الطريقة التي تنتقل بها الحرارة بمجرد ملامسة يدك لقطعة حديد ساخنة؟", options: ["الحمل", "الإشعاع", "التوصيل", "التبخر"], correct: 2, info: "التوصيل الحراري هو انتقال الطاقة بالتلامس المباشر والتصادم بين جسيمات الأجسام المختلفة." }
+            ],
+            // محطة 2: طرق الانتقال
+            [
+                { q: "كيف تصلنا حرارة الشمس عبر ملايين الكيلومترات من الفراغ؟", options: ["بالتوصيل", "بالحمل", "بالإشعاع", "بالهواء"], correct: 2, info: "الإشعاع هو المعجزة التي تنقل الحرارة عبر الفراغ التام دون الحاجة لأي وسيط مادي." },
+                { q: "لماذا يرتفع الدخان والبخار دائماً نحو الأعلى؟", options: ["لأنه خفيف الوزن", "لأن كثافته تقل بالحرارة فيرتفع بالحمل", "بسبب الجاذبية", "بسبب الإشعاع"], correct: 1, info: "الموائع الساخنة تقل كثافتها وترتفع للأعلى، بينما تهبط الموائع الباردة مكانها، وهذا يسمى الحمل الحراري." },
+                { q: "لماذا تصنع مقابض أواني الطهي من البلاستيك أو الخشب؟", options: ["لجمال منظرها", "لأنها مواد عازلة (رديئة التوصيل)", "لأنها قوية جداً", "لأنها رخيصة"], correct: 1, info: "الخشب والبلاستيك لا ينقلان الحرارة بسهولة، مما يحمي اليد من الاحتراق أثناء الطبخ." },
+                { q: "تنتقل الحرارة بالإشعاع في الأوساط:", options: ["الصلبة فقط", "المعتمة فقط", "الفراغ والأوساط الشفافة", "لا تنتقل في السوائل"], correct: 2, info: "الإشعاع يمكنه اختراق الفراغ والزجاج والماء الشفاف لنقل الطاقة الحرارية." }
+            ],
+            // محطة 3: المختبر
+            [
+                { q: "كيف يعمل مجفف اليدين الكهربائي؟", options: ["يمتص الماء للداخل", "يدفع هواءً ساخناً يسخن الماء بالحمل ويؤدي لتبخره", "يستخدم الإشعاع النووي", "بالتوصيل المباشر"], correct: 1, info: "المجفف يدفع هواءً ساخناً يمر فوق قطرات الماء فيسخنها (بالحمل) ويزيد من سرعة تحولها لبخار." },
+                { q: "أين يجب وضع المكيف في الغرفة ولماذا؟", options: ["في الأسفل لأن الهواء البارد يرتفع", "في الأعلى لأن الهواء البارد تزداد كثافته فيهبط", "في المنتصف دائماً", "لا يهم المكان"], correct: 1, info: "الهواء البارد أثقل (أكثر كثافة)، لذا يوضع المكيف في الأعلى ليسمح للهواء بالهبوط وتبريد الغرفة." },
+                { q: "في المشع الحراري (الراديتر)، كيف يسخن هيكل المشع نفسه؟", options: ["بالحمل", "بالتوصيل (ملامسة الأنابيب له)", "بالإشعاع الشمسي", "بالمروحة"], correct: 1, info: "يسخن الهيكل المعدني أولاً بالتوصيل نتيجة تلامسه مع أنابيب الماء الساخن." },
+                { q: "تعتمد المكيفات الحديثة في توزيع البرودة على:", options: ["اللمس المباشر", "تكوين تيارات حمل طبيعية وقسرية", "العزل الجيد فقط", "امتصاص الأوكسجين"], correct: 1, info: "المروحة تدفع الهواء، وفرق الكثافة يخلق تيارات حمل تضمن انتشار البرودة في كل أرجاء الغرفة." }
+            ],
+            // محطة 4: درع العزل
+            [
+                { q: "ما هي الوظيفة الأساسية لطبقة الصوف الصخري في الجدران؟", options: ["تقوية الإسمنت", "تقليل تسرب الحرارة (العزل)", "منع الحشرات", "توفير المساحة"], correct: 1, info: "الصوف الصخري مادة عازلة تمنع دخول الحرارة صيفاً وخروجها شتاءً، مما يحافظ على اعتدال الجو." },
+                { q: "أي المواد التالية تعد أفضل العوازل الحرارية للبناء؟", options: ["النحاس", "الألمنيوم", "الصوف الصخري", "الحديد"], correct: 2, info: "المواد غير الفلزية كالصوف الصخري والبوليسترين هي الأفضل لأن جزيئاتها لا تنقل الحرارة بسهولة." },
+                { q: "لماذا قد تتحطم أنابيب المياه الخارجية غير المعزولة في الشتاء القارس؟", options: ["بسبب الصدأ", "بسبب تجمد الماء وزيادة حجمه", "بسبب قوة الرياح", "بسبب نقص الأوكسجين"], correct: 1, info: "عندما يتجمد الماء يتمدد ويزداد حجمه، مما يولد ضغطاً هائلاً يؤدي لانفجار الأنابيب إذا لم تكن معزولة." },
+                { q: "كيف يخدم العزل الحراري كوكب الأرض اقتصادياً وبيئياً؟", options: ["يزيد من جمال المدن", "يساهم في ترشيد استهلاك الطاقة", "يرفع درجة حرارة الجو", "يقلل من كمية الأمطار"], correct: 1, info: "العزل يقلل الحاجة لاستخدام المدافئ والمكيفات لفترات طويلة، مما يوفر الطاقة ويحمي البيئة." }
+            ]
+        ];
+
+        let scores = [0, 0, 0, 0];
+        let currentTurn = 0; 
+        let groupProgress = [0, 0, 0, 0]; 
+        let currentCategory = 0;
+        const teamNames = ["الإشعاع ☀️", "الحمل 🌪️", "التوصيل 🌡️", "العزل 🏠"];
+        const teamColors = ["bg-orange-500", "bg-blue-500", "bg-red-500", "bg-emerald-500"];
+
+        // وظيفة الاختيار اليدوي للفريق
+        function manuallySelectTeam(index) {
+            currentTurn = index;
+            playSound('select');
+            updateTurnUI();
+        }
+
+        function updateTurnUI() {
+            for(let i=0; i<4; i++) {
+                const box = document.getElementById(`team-box-${i}`);
+                if(box) i === currentTurn ? box.classList.add('active-turn') : box.classList.remove('active-turn');
+            }
+            const el = document.getElementById('turn-indicator');
+            const el2 = document.getElementById('nav-turn-indicator');
+            [el, el2].forEach(e => {
+                if(e) {
+                    e.innerText = `الفريق المغامر: ${teamNames[currentTurn]}`;
+                    e.className = `${teamColors[currentTurn]} px-10 py-4 rounded-3xl font-black shadow-2xl text-white uppercase tracking-widest transition-all`;
+                }
+            });
+        }
+
+        function showCategories() {
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('question-screen').classList.add('hidden');
+            document.getElementById('category-screen').classList.remove('hidden');
+            
+            for(let i=0; i<4; i++) {
+                const prog = (groupProgress[i] / 4) * 100;
+                const bar = document.getElementById(`bar-${i}`);
+                if(bar) bar.style.width = prog + '%';
+                const cat = document.getElementById(`cat-${i}`);
+                if(groupProgress[i] >= 4) {
+                    cat.classList.add('disabled');
+                } else {
+                    cat.classList.remove('disabled');
+                }
+            }
+            updateTurnUI();
+        }
+
+        function selectCategory(index) {
+            if(groupProgress[index] >= 4) return;
+            currentCategory = index;
+            document.getElementById('category-screen').classList.add('hidden');
+            document.getElementById('question-screen').classList.remove('hidden');
+            showQuestion();
+        }
+
+        function showQuestion() {
+            const q = questionGroups[currentCategory][groupProgress[currentCategory]];
+            document.getElementById('question-text').innerText = q.q;
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            q.options.forEach((opt, i) => {
+                const btn = document.createElement('button');
+                btn.className = "glass-card hover:bg-white/10 p-8 rounded-[2rem] text-2xl font-black text-right border border-white/10 leading-snug transform hover:-translate-y-1 transition-all";
+                btn.innerText = opt;
+                btn.onclick = () => checkAnswer(i);
+                container.appendChild(btn);
+            });
+            updateTurnUI();
+        }
+
+        function checkAnswer(idx) {
+            const q = questionGroups[currentCategory][groupProgress[currentCategory]];
+            const isCorrect = idx === q.correct;
+            const card = document.getElementById('feedback-card');
+            const statusIcon = document.getElementById('feedback-status-icon');
+            const title = document.getElementById('feedback-title');
+            
+            if(isCorrect) {
+                playSound('yay');
+                scores[currentTurn] += 10;
+                document.getElementById(`score${currentTurn}`).innerText = scores[currentTurn];
+                card.style.borderColor = "#22c55e";
+                statusIcon.innerText = "⭐";
+                title.innerText = "انتصار عظيم!";
+                title.style.color = "#22c55e";
+            } else {
+                playSound('wooo');
+                card.style.borderColor = "#ef4444";
+                statusIcon.innerText = "📚";
+                title.innerText = "محطة حكمة..";
+                title.style.color = "#ef4444";
+            }
+            
+            document.getElementById('feedback-msg').innerText = q.info;
+            document.getElementById('feedback-modal').style.display = 'flex';
+            groupProgress[currentCategory]++;
+        }
+
+        function closeFeedback() {
+            document.getElementById('feedback-modal').style.display = 'none';
+            // ننتقل للفريق التالي تلقائياً ولكن يمكن للمستخدم تغييره يدوياً في أي وقت
+            currentTurn = (currentTurn + 1) % 4;
+            const total = groupProgress.reduce((a,b) => a+b, 0);
+            total >= 16 ? showFinal() : showCategories();
+        }
+
+        function showFinal() {
+            document.getElementById('question-screen').classList.add('hidden');
+            document.getElementById('final-screen').classList.remove('hidden');
+            const list = document.getElementById('winner-list');
+            list.innerHTML = '';
+            const sorted = teamNames.map((name, i) => ({name, score: scores[i]}))
+                                    .sort((a,b) => b.score - a.score);
+            sorted.forEach((team, i) => {
+                const item = document.createElement('div');
+                const medal = i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : '🛡️'));
+                item.className = `p-8 rounded-[2.5rem] flex justify-between items-center glass-card ${i === 0 ? 'bg-yellow-500/20 border-yellow-500 scale-105 shadow-[0_0_50px_rgba(234,179,8,0.3)]' : ''}`;
+                item.innerHTML = `<span class="text-3xl font-black">${medal} ${team.name}</span> <span class="text-3xl font-black text-yellow-400">${team.score} نقطة</span>`;
+                list.appendChild(item);
+            });
+        }
+    </script>
+</body>
+</html>
